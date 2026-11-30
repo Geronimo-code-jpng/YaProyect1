@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Script from "next/script";
 import "./globals.css";
 import AppShell from "@/src/components/layout/AppShell";
+import Mantenimiento from "@/src/components/layout/Mantenimiento"; // TEMPORAL: se oculta solo a las 21 hs
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://yamayorista.online"),
@@ -60,6 +61,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           />
         </noscript>
         <AppShell>{children}</AppShell>
+        <Mantenimiento />
       </body>
     </html>
   );
