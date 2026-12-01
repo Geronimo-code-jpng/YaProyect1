@@ -4,13 +4,13 @@
 // Ancho máximo que realmente se muestra en la tienda (la foto "original").
 export const MAX_WIDTH = 900;
 
-// Copias más chicas que se guardan en Blob al lado de cada foto de producto.
+// Copias más chicas que se guardan en S3 al lado de cada foto de producto.
 // Junto con la original son los únicos anchos que pide next/image (ver
 // next.config.ts), así cada candidato del srcset es un archivo que existe.
 export const VARIANT_WIDTHS = [256, 512];
 
 // product-images/producto12.webp -> product-images/producto12.w256.webp
-// Sirve igual para el pathname de Blob y para la URL completa.
+// Sirve igual para la clave de S3 y para la URL completa.
 export function variantPath(path: string, width: number) {
   return path.replace(/\.webp$/, `.w${width}.webp`);
 }

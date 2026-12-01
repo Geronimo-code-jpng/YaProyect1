@@ -5,41 +5,30 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
     "lint": "eslint",
-    "db:diff": "node scripts/db-diff.mjs",
-    "db:push": "drizzle-kit push",
-    "db:export": "tsx scripts/db-export.mts",
-    "db:import": "tsx scripts/db-import.mts"
+    "publicar": "node scripts/publicar.mjs"
   },
   "dependencies": {
     "@fortawesome/fontawesome-svg-core": "^7.3.1",
     "@fortawesome/free-brands-svg-icons": "^7.3.1",
     "@fortawesome/react-fontawesome": "^3.5.0",
-    "@neondatabase/serverless": "^1.1.0",
-    "@vercel/blob": "^2.8.0",
-    "bcryptjs": "^3.0.3",
     "clsx": "^2.1.1",
-    "drizzle-orm": "^0.45.2",
     "lucide-react": "^1.32.0",
     "next": "16.3.1",
     "react": "19.2.8",
-    "react-dom": "19.2.8",
-    "resend": "^6.20.0",
-    "sharp": "^0.34.2"
+    "react-dom": "19.2.8"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
-    "@types/bcryptjs": "^3.0.0",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "drizzle-kit": "^0.31.10",
     "eslint": "^9",
     "eslint-config-next": "16.3.1",
     "tailwindcss": "^4",
     "tsx": "^4.19.2",
-    "typescript": "^5"
+    "typescript": "^5",
+    "sharp": "^0.34.2"
   },
   "packageManager": "pnpm@10.33.2"
 }

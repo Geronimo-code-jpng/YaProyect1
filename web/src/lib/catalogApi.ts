@@ -224,8 +224,27 @@ export async function updateProductoAdmin(id: number | string, data: Record<stri
 
 export async function uploadProductoImage(id: number | string, file: File): Promise<{ success: boolean; imageUrl?: string; error?: string }> {
   const formData = new FormData();
-  formData.append("file", file);
+  formData.append("file", await achicar(file));
   return api(`/api/admin/productos/${id}/image`, { method: "POST", body: formData });
+}
+
+// La API (Lambda) acepta hasta 6 MB por pedido y una foto de celular puede
+// pesar más: se baja a 1800 px en JPEG antes de subirla. El servidor después
+// la deja en WebP de 900 px, así que no se pierde nada que se vea.
+async function achicar(file: File): Promise<Blob> {
+  const MAX = 1800;
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const escala = Math.min(1, MAX / Math.max(bmp.width, bmp.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bmp.width * escala);
+    canvas.height = Math.round(bmp.height * escala);
+    canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/jpeg", 0.9));
+    return blob ?? file;
+  } catch {
+    return file; // formato que el navegador no abre: que lo intente el servidor
+  }
 }
 
 export async function createCategoriaAdmin(categoria: string): Promise<{ success: boolean; categoria?: any; error?: string }> {

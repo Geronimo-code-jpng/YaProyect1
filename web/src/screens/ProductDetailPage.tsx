@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { useParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { useCart } from "../contexts/CartContext";
@@ -22,7 +21,12 @@ import {
 } from "../lib/presentaciones";
 
 export default function ProductDetailPage() {
-  const { id } = useParams<{ id: string }>();
+  // El sitio es estático (una sola página para todos los productos): el id
+  // sale de la dirección, no de los parámetros de la ruta.
+  const [id, setId] = useState<string | null>(null);
+  useEffect(() => {
+    setId(decodeURIComponent(window.location.pathname.split("/").filter(Boolean)[1] ?? ""));
+  }, []);
   const { products } = useProducts();
   const [product, setProduct] = useState(null);
   const [quantity, setQuantity] = useState(1);
@@ -37,6 +41,7 @@ export default function ProductDetailPage() {
   const { addToCart } = useCart();
 
   useEffect(() => {
+    if (!id) return;
     // 1) Si el catálogo ya está en memoria (contexto), usamos ese producto y
     //    no hacemos ninguna llamada al backend. Es el caso normal: el usuario
     //    llega desde /productos, donde ya se cargó todo.

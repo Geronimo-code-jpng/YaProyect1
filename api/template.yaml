@@ -1,0 +1,329 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Tienda YA MAYORISTA: sitio estático en S3, API en una Lambda, datos en
+  DynamoDB y fotos en S3, todo detrás de un solo CloudFront.
+  Se despliega en us-east-1 (el certificado de CloudFront tiene que estar ahí).
+
+Parameters:
+  Dominio:
+    Type: String
+    Default: yamayorista.online
+  CertificadoArn:
+    Type: String
+    Default: ""
+    Description: Certificado de ACM (us-east-1) para el dominio. Vacío = solo la dirección de cloudfront.net.
+  SiteUrl:
+    Type: String
+    Default: https://yamayorista.online
+  ResendApiKey:
+    Type: String
+    NoEcho: true
+  GoogleClientId:
+    Type: String
+  GoogleClientSecret:
+    Type: String
+    NoEcho: true
+  SistemaToken:
+    Type: String
+    NoEcho: true
+    MinLength: 32
+    Description: Lo que manda Mostrador en x-sistema-token (generarlo con `openssl rand -hex 32`).
+
+Conditions:
+  ConDominio: !Not [!Equals [!Ref CertificadoArn, ""]]
+
+Resources:
+  # ------------------------------------------------------------ DynamoDB --
+  # Bajo demanda: se paga por uso y con este volumen son centavos.
+  Productos:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: Id, AttributeType: N }]
+      KeySchema: [{ AttributeName: Id, KeyType: HASH }]
+      PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+
+  IdsAnteriores:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: id_anterior, AttributeType: N }]
+      KeySchema: [{ AttributeName: id_anterior, KeyType: HASH }]
+
+  Categorias:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: id, AttributeType: S }]
+      KeySchema: [{ AttributeName: id, KeyType: HASH }]
+
+  Configuracion:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: id, AttributeType: N }]
+      KeySchema: [{ AttributeName: id, KeyType: HASH }]
+
+  Perfiles:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: id, AttributeType: S }
+        - { AttributeName: email_norm, AttributeType: S }
+      KeySchema: [{ AttributeName: id, KeyType: HASH }]
+      GlobalSecondaryIndexes:
+        - IndexName: por_email
+          KeySchema: [{ AttributeName: email_norm, KeyType: HASH }]
+          Projection: { ProjectionType: ALL }
+      PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+
+  Pedidos:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: id, AttributeType: N }
+        - { AttributeName: user_id, AttributeType: S }
+        - { AttributeName: fuente, AttributeType: S }
+        - { AttributeName: sin_recibir, AttributeType: S }
+      KeySchema: [{ AttributeName: id, KeyType: HASH }]
+      GlobalSecondaryIndexes:
+        - IndexName: por_usuario
+          KeySchema: [{ AttributeName: user_id, KeyType: HASH }, { AttributeName: id, KeyType: RANGE }]
+          Projection: { ProjectionType: ALL }
+        - IndexName: por_fuente
+          KeySchema: [{ AttributeName: fuente, KeyType: HASH }, { AttributeName: id, KeyType: RANGE }]
+          Projection: { ProjectionType: ALL }
+        # Solo los pedidos que el sistema todavía no vio (índice disperso)
+        - IndexName: pendientes_sistema
+          KeySchema: [{ AttributeName: sin_recibir, KeyType: HASH }, { AttributeName: id, KeyType: RANGE }]
+          Projection: { ProjectionType: ALL }
+      PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+
+  Carritos:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: session_id, AttributeType: S }]
+      KeySchema: [{ AttributeName: session_id, KeyType: HASH }]
+
+  Recuperacion:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: token, AttributeType: S }]
+      KeySchema: [{ AttributeName: token, KeyType: HASH }]
+      TimeToLiveSpecification: { AttributeName: ttl, Enabled: true }
+
+  Contadores:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: nombre, AttributeType: S }]
+      KeySchema: [{ AttributeName: nombre, KeyType: HASH }]
+
+  # ------------------------------------------------------------------ S3 --
+  Sitio:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  Imagenes:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  # Solo CloudFront puede leer los buckets
+  SitioPolitica:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Sitio
+      PolicyDocument:
+        Statement:
+          - Effect: Allow
+            Principal: { Service: cloudfront.amazonaws.com }
+            Action: s3:GetObject
+            Resource: !Sub "${Sitio.Arn}/*"
+            Condition:
+              StringEquals: { AWS:SourceArn: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${Cdn}" }
+
+  ImagenesPolitica:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Imagenes
+      PolicyDocument:
+        Statement:
+          - Effect: Allow
+            Principal: { Service: cloudfront.amazonaws.com }
+            Action: s3:GetObject
+            Resource: !Sub "${Imagenes.Arn}/*"
+            Condition:
+              StringEquals: { AWS:SourceArn: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${Cdn}" }
+
+  # -------------------------------------------------------------- Lambda --
+  Api:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: dist/
+      Handler: index.handler
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      MemorySize: 1024 # sharp, al subir fotos; el resto anda con menos
+      Timeout: 30
+      FunctionUrlConfig:
+        AuthType: NONE
+      Environment:
+        Variables:
+          SITE_URL: !Ref SiteUrl
+          RESEND_API_KEY: !Ref ResendApiKey
+          GOOGLE_CLIENT_ID: !Ref GoogleClientId
+          GOOGLE_CLIENT_SECRET: !Ref GoogleClientSecret
+          SISTEMA_TOKEN: !Ref SistemaToken
+          BUCKET_IMAGENES: !Ref Imagenes
+          T_PRODUCTOS: !Ref Productos
+          T_IDS_ANTERIORES: !Ref IdsAnteriores
+          T_CATEGORIAS: !Ref Categorias
+          T_CONFIGURACION: !Ref Configuracion
+          T_PERFILES: !Ref Perfiles
+          T_PEDIDOS: !Ref Pedidos
+          T_CARRITOS: !Ref Carritos
+          T_RECUPERACION: !Ref Recuperacion
+          T_CONTADORES: !Ref Contadores
+      Policies:
+        - DynamoDBCrudPolicy: { TableName: !Ref Productos }
+        - DynamoDBCrudPolicy: { TableName: !Ref IdsAnteriores }
+        - DynamoDBCrudPolicy: { TableName: !Ref Categorias }
+        - DynamoDBCrudPolicy: { TableName: !Ref Configuracion }
+        - DynamoDBCrudPolicy: { TableName: !Ref Perfiles }
+        - DynamoDBCrudPolicy: { TableName: !Ref Pedidos }
+        - DynamoDBCrudPolicy: { TableName: !Ref Carritos }
+        - DynamoDBCrudPolicy: { TableName: !Ref Recuperacion }
+        - DynamoDBCrudPolicy: { TableName: !Ref Contadores }
+        - S3CrudPolicy: { BucketName: !Ref Imagenes }
+
+  # ---------------------------------------------------------- CloudFront --
+  OacS3:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub "${AWS::StackName}-s3"
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  # /api/*: respeta el Cache-Control de la API (catálogo 1 min; el resto, nada)
+  CacheApi:
+    Type: AWS::CloudFront::CachePolicy
+    Properties:
+      CachePolicyConfig:
+        Name: !Sub "${AWS::StackName}-api"
+        MinTTL: 0
+        DefaultTTL: 0
+        MaxTTL: 86400
+        ParametersInCacheKeyAndForwardedToOrigin:
+          EnableAcceptEncodingGzip: true
+          EnableAcceptEncodingBrotli: true
+          QueryStringsConfig: { QueryStringBehavior: all }
+          HeadersConfig: { HeaderBehavior: none }
+          CookiesConfig: { CookieBehavior: none }
+
+  # Las rutas del sitio estático: /productos -> /productos.html y
+  # /producto/59 -> /producto/_.html (la página lee el id de la dirección).
+  Rutas:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: !Sub "${AWS::StackName}-rutas"
+      AutoPublish: true
+      FunctionConfig: { Comment: Rutas del sitio estatico, Runtime: cloudfront-js-2.0 }
+      FunctionCode: |
+        function handler(event) {
+          var r = event.request;
+          var u = r.uri;
+          if (u.indexOf('/producto/') === 0) { r.uri = '/producto/_.html'; return r; }
+          if (u === '/') { r.uri = '/index.html'; return r; }
+          if (u.length > 1 && u.charAt(u.length - 1) === '/') u = u.slice(0, -1);
+          if (u.lastIndexOf('.') < u.lastIndexOf('/')) r.uri = u + '.html';
+          return r;
+        }
+
+  Cdn:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        HttpVersion: http2and3
+        PriceClass: PriceClass_All # tiene que incluir Sudamérica
+        Aliases: !If [ConDominio, [!Ref Dominio], !Ref AWS::NoValue]
+        ViewerCertificate: !If
+          - ConDominio
+          - { AcmCertificateArn: !Ref CertificadoArn, SslSupportMethod: sni-only, MinimumProtocolVersion: TLSv1.2_2021 }
+          - { CloudFrontDefaultCertificate: true }
+        Origins:
+          - Id: sitio
+            DomainName: !GetAtt Sitio.RegionalDomainName
+            OriginAccessControlId: !Ref OacS3
+            S3OriginConfig: { OriginAccessIdentity: "" }
+          - Id: imagenes
+            DomainName: !GetAtt Imagenes.RegionalDomainName
+            OriginAccessControlId: !Ref OacS3
+            S3OriginConfig: { OriginAccessIdentity: "" }
+          - Id: api
+            DomainName: !Select [2, !Split ["/", !GetAtt ApiUrl.FunctionUrl]]
+            CustomOriginConfig: { OriginProtocolPolicy: https-only, OriginSSLProtocols: [TLSv1.2] }
+        DefaultCacheBehavior:
+          TargetOriginId: sitio
+          ViewerProtocolPolicy: redirect-to-https
+          Compress: true
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # CachingOptimized
+          FunctionAssociations:
+            - EventType: viewer-request
+              FunctionARN: !GetAtt Rutas.FunctionMetadata.FunctionARN
+        CacheBehaviors:
+          - PathPattern: /api/*
+            TargetOriginId: api
+            ViewerProtocolPolicy: redirect-to-https
+            Compress: true
+            AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
+            CachePolicyId: !Ref CacheApi
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac # AllViewerExceptHostHeader
+          - PathPattern: /product-images/*
+            TargetOriginId: imagenes
+            ViewerProtocolPolicy: redirect-to-https
+            Compress: true
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # CachingOptimized
+        CustomErrorResponses:
+          - { ErrorCode: 403, ResponseCode: 404, ResponsePagePath: /404.html, ErrorCachingMinTTL: 60 }
+          - { ErrorCode: 404, ResponseCode: 404, ResponsePagePath: /404.html, ErrorCachingMinTTL: 60 }
+
+Outputs:
+  CloudFront:
+    Value: !GetAtt Cdn.DomainName
+    Description: Apuntar el dominio acá (CNAME / ALIAS)
+  DistribucionId:
+    Value: !Ref Cdn
+  BucketSitio:
+    Value: !Ref Sitio
+  BucketImagenes:
+    Value: !Ref Imagenes
+  ApiUrlDirecta:
+    Value: !GetAtt ApiUrl.FunctionUrl
+  TablaProductos: { Value: !Ref Productos }
+  TablaIdsAnteriores: { Value: !Ref IdsAnteriores }
+  TablaCategorias: { Value: !Ref Categorias }
+  TablaConfiguracion: { Value: !Ref Configuracion }
+  TablaPerfiles: { Value: !Ref Perfiles }
+  TablaPedidos: { Value: !Ref Pedidos }
+  TablaCarritos: { Value: !Ref Carritos }
+  TablaRecuperacion: { Value: !Ref Recuperacion }
+  TablaContadores: { Value: !Ref Contadores }
