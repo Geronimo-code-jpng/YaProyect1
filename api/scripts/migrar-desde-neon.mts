@@ -1,9 +1,8 @@
 /**
- * Copia la tienda de Neon + Vercel Blob a DynamoDB + S3 (el stack de SAM).
+ * Copia la tienda de Neon + Vercel Blob a DynamoDB + S3 (las tablas de CONSOLA.md).
  *
  *   DATABASE_URL=postgresql://… npm run migrar -- --seco    (solo cuenta)
  *   DATABASE_URL=postgresql://… npm run migrar              (copia)
- *   STACK=otro …                                            (stack ≠ "tienda")
  *
  * Se puede correr varias veces: pisa lo que haya con lo de Neon. La idea es
  * correrla una vez para probar y otra justo antes de cambiar el dominio, con
@@ -15,7 +14,6 @@
  * a SITE_URL/product-images/…, que CloudFront sirve desde S3.
  */
 import { neon } from "@neondatabase/serverless";
-import { CloudFormationClient, DescribeStacksCommand } from "@aws-sdk/client-cloudformation";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient, BatchWriteCommand, PutCommand } from "@aws-sdk/lib-dynamodb";
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
@@ -23,14 +21,19 @@ import sharp from "sharp";
 import { VARIANT_WIDTHS, variantPath } from "../../web/lib/imageVariants.ts";
 
 const SECO = process.argv.includes("--seco");
-const STACK = process.env.STACK || "tienda";
 const SITE_URL = process.env.SITE_URL || "https://yamayorista.online";
 const sql = neon(process.env.DATABASE_URL!);
 
-const { Stacks } = await new CloudFormationClient({}).send(new DescribeStacksCommand({ StackName: STACK }));
-const salida = Object.fromEntries((Stacks?.[0].Outputs ?? []).map((o) => [o.OutputKey, o.OutputValue]));
-const doc = DynamoDBDocumentClient.from(new DynamoDBClient({}), { marshallOptions: { removeUndefinedValues: true } });
-const s3 = new S3Client({});
+// Los nombres que se usan al crearlas en la consola (CONSOLA.md)
+const salida = {
+  BucketImagenes: process.env.BUCKET_IMAGENES || "ya-webpage-010847312804710470",
+  TablaProductos: "tienda-productos", TablaIdsAnteriores: "tienda-ids-anteriores",
+  TablaCategorias: "tienda-categorias", TablaConfiguracion: "tienda-configuracion",
+  TablaPerfiles: "tienda-perfiles", TablaPedidos: "tienda-pedidos", TablaCarritos: "tienda-carritos",
+  TablaContadores: "tienda-contadores",
+};
+const doc = DynamoDBDocumentClient.from(new DynamoDBClient({ region: process.env.AWS_REGION || "us-east-1" }), { marshallOptions: { removeUndefinedValues: true } });
+const s3 = new S3Client({ region: process.env.AWS_REGION || "us-east-1" });
 
 // row_to_json: los numeric/bigint llegan como número y las fechas como texto
 const leer = async (tabla: string) =>

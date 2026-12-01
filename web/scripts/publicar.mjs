@@ -1,18 +1,15 @@
 // Publica el sitio estático: arma out/, lo sube al bucket y limpia el caché de
-// CloudFront. Necesita el AWS CLI con credenciales; el bucket y la distribución
-// salen de las salidas del stack de ../api (sam deploy).
-//   pnpm publicar               (stack "tienda")
-//   STACK=otro pnpm publicar
+// CloudFront. Necesita el AWS CLI con credenciales.
+//   BUCKET_SITIO=… DISTRIBUCION=E123… pnpm publicar
 import { execSync } from "node:child_process";
 
-const STACK = process.env.STACK || "tienda";
 const sh = (c) => execSync(c, { stdio: "inherit" });
-const salida = (clave) =>
-  execSync(`aws cloudformation describe-stacks --stack-name ${STACK} --query "Stacks[0].Outputs[?OutputKey=='${clave}'].OutputValue" --output text`)
-    .toString().trim();
-
-const bucket = salida("BucketSitio");
-const distribucion = salida("DistribucionId");
+const bucket = process.env.BUCKET_SITIO;
+const distribucion = process.env.DISTRIBUCION;
+if (!bucket || !distribucion) {
+  console.error("Faltan BUCKET_SITIO (el bucket del sitio) y DISTRIBUCION (el ID de la distribución de CloudFront)");
+  process.exit(1);
+}
 
 sh("npx next build");
 // Lo de _next/static lleva un hash en el nombre: se guarda un año.

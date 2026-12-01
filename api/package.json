@@ -4,9 +4,9 @@
   "scripts": {
     "build": "node build.mjs",
     "typecheck": "tsc --noEmit",
-    "deploy": "node build.mjs && sam deploy",
     "migrar": "tsx scripts/migrar-desde-neon.mts",
-    "copiar-blob": "tsx scripts/copiar-blob.mts"
+    "copiar-blob": "tsx scripts/copiar-blob.mts",
+    "zip": "node build.mjs && cd dist && python3 -m zipfile -c ../lambda.zip index.js package.json node_modules"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
@@ -14,7 +14,6 @@
     "sharp": "^0.34.2"
   },
   "devDependencies": {
-    "@aws-sdk/client-cloudformation": "^3.1181.0",
     "@aws-sdk/client-dynamodb": "^3.700.0",
     "@aws-sdk/client-s3": "^3.700.0",
     "@aws-sdk/lib-dynamodb": "^3.700.0",

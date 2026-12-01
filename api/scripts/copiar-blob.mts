@@ -4,7 +4,7 @@
  *
  *   BLOB_READ_WRITE_TOKEN=… npm run copiar-blob -- --seco   (solo cuenta)
  *   BLOB_READ_WRITE_TOKEN=… npm run copiar-blob             (copia)
- *   BUCKET=otro …                                           (bucket ≠ el de template.yaml)
+ *   BUCKET=otro …                                           (otro bucket)
  *
  * Se puede correr las veces que haga falta: lo que ya está en el bucket con el
  * mismo tamaño se saltea. No cambia las direcciones de los productos: eso lo
