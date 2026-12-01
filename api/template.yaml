@@ -29,6 +29,10 @@ Parameters:
     NoEcho: true
     MinLength: 32
     Description: Lo que manda Mostrador en x-sistema-token (generarlo con `openssl rand -hex 32`).
+  ImagenesBucket:
+    Type: String
+    Default: ya-webpage-010847312804710470
+    Description: Bucket (ya creado, en la misma región que el stack) con las fotos de los productos.
 
 Conditions:
   ConDominio: !Not [!Equals [!Ref CertificadoArn, ""]]
@@ -134,16 +138,6 @@ Resources:
         IgnorePublicAcls: true
         RestrictPublicBuckets: true
 
-  Imagenes:
-    Type: AWS::S3::Bucket
-    DeletionPolicy: Retain
-    Properties:
-      PublicAccessBlockConfiguration:
-        BlockPublicAcls: true
-        BlockPublicPolicy: true
-        IgnorePublicAcls: true
-        RestrictPublicBuckets: true
-
   # Solo CloudFront puede leer los buckets
   SitioPolitica:
     Type: AWS::S3::BucketPolicy
@@ -161,13 +155,13 @@ Resources:
   ImagenesPolitica:
     Type: AWS::S3::BucketPolicy
     Properties:
-      Bucket: !Ref Imagenes
+      Bucket: !Ref ImagenesBucket
       PolicyDocument:
         Statement:
           - Effect: Allow
             Principal: { Service: cloudfront.amazonaws.com }
             Action: s3:GetObject
-            Resource: !Sub "${Imagenes.Arn}/*"
+            Resource: !Sub "arn:aws:s3:::${ImagenesBucket}/*"
             Condition:
               StringEquals: { AWS:SourceArn: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${Cdn}" }
 
@@ -190,7 +184,7 @@ Resources:
           GOOGLE_CLIENT_ID: !Ref GoogleClientId
           GOOGLE_CLIENT_SECRET: !Ref GoogleClientSecret
           SISTEMA_TOKEN: !Ref SistemaToken
-          BUCKET_IMAGENES: !Ref Imagenes
+          BUCKET_IMAGENES: !Ref ImagenesBucket
           T_PRODUCTOS: !Ref Productos
           T_IDS_ANTERIORES: !Ref IdsAnteriores
           T_CATEGORIAS: !Ref Categorias
@@ -210,7 +204,7 @@ Resources:
         - DynamoDBCrudPolicy: { TableName: !Ref Carritos }
         - DynamoDBCrudPolicy: { TableName: !Ref Recuperacion }
         - DynamoDBCrudPolicy: { TableName: !Ref Contadores }
-        - S3CrudPolicy: { BucketName: !Ref Imagenes }
+        - S3CrudPolicy: { BucketName: !Ref ImagenesBucket }
 
   # ---------------------------------------------------------- CloudFront --
   OacS3:
@@ -275,7 +269,7 @@ Resources:
             OriginAccessControlId: !Ref OacS3
             S3OriginConfig: { OriginAccessIdentity: "" }
           - Id: imagenes
-            DomainName: !GetAtt Imagenes.RegionalDomainName
+            DomainName: !Sub "${ImagenesBucket}.s3.${AWS::Region}.amazonaws.com"
             OriginAccessControlId: !Ref OacS3
             S3OriginConfig: { OriginAccessIdentity: "" }
           - Id: api
@@ -315,7 +309,7 @@ Outputs:
   BucketSitio:
     Value: !Ref Sitio
   BucketImagenes:
-    Value: !Ref Imagenes
+    Value: !Ref ImagenesBucket
   ApiUrlDirecta:
     Value: !GetAtt ApiUrl.FunctionUrl
   TablaProductos: { Value: !Ref Productos }

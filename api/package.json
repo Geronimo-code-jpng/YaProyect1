@@ -5,7 +5,8 @@
     "build": "node build.mjs",
     "typecheck": "tsc --noEmit",
     "deploy": "node build.mjs && sam deploy",
-    "migrar": "tsx scripts/migrar-desde-neon.mts"
+    "migrar": "tsx scripts/migrar-desde-neon.mts",
+    "copiar-blob": "tsx scripts/copiar-blob.mts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
@@ -19,6 +20,7 @@
     "@aws-sdk/lib-dynamodb": "^3.700.0",
     "@neondatabase/serverless": "^1.2.2",
     "@types/node": "^22",
+    "@vercel/blob": "^2.9.0",
     "esbuild": "^0.25.0",
     "tsx": "^4.19.2",
     "typescript": "^5"

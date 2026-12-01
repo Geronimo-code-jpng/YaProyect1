@@ -12,7 +12,7 @@ yamayorista.online ── CloudFront ─┬─ /api/*            → Lambda (est
 
 ## Qué hace falta
 
-- [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) con credenciales (`aws configure`) y [SAM CLI](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html).
+- [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) con credenciales (`aws configure`, región `us-east-1`) y [SAM CLI](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html).
 - Un certificado de ACM **en us-east-1** para `yamayorista.online` (CloudFront solo usa los de ahí). Se valida con un CNAME en el DNS.
 
 ## Primera vez
@@ -25,6 +25,13 @@ sam deploy --guided --region us-east-1 --stack-name tienda
 ```
 
 `--guided` pide los parámetros: el token de Mostrador (`openssl rand -hex 32`), la clave de Resend, el cliente de Google y el ARN del certificado. Se guardan en `samconfig.toml` (no se sube al repo: tiene claves).
+
+Las fotos van al bucket `ya-webpage-010847312804710470` (ya creado; parámetro `ImagenesBucket`). El stack le pone la política para que solo CloudFront lo lea: dejarle **Block all public access** prendido. Copiar todo lo que hay en Vercel Blob (el token está en Vercel → Storage → el Blob store):
+
+```bash
+BLOB_READ_WRITE_TOKEN='vercel_blob_rw_…' npm run copiar-blob -- --seco
+BLOB_READ_WRITE_TOKEN='vercel_blob_rw_…' npm run copiar-blob
+```
 
 Copiar los datos (primero en seco, para ver qué hay):
 
