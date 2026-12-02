@@ -15,5 +15,4 @@ Se arma a mano desde la consola: el paso a paso está en **[CONSOLA.md](CONSOLA.
 ## Scripts
 
 - `npm run zip`: arma `lambda.zip` para subir a la Lambda.
-- `npm run copiar-blob`: copia todo Vercel Blob al bucket de fotos (`BLOB_READ_WRITE_TOKEN=…`, `--seco` para solo contar).
 - `npm run migrar`: copia Neon a DynamoDB (`DATABASE_URL=…`, `--seco` para solo contar). No correrlo después del cambio de dominio.

@@ -1,35 +1,25 @@
 # YA Mayorista
 
-E-commerce mayorista con panel de administración y chatbot asistido por IA.
+E-commerce mayorista con panel de administración, conectado al sistema del negocio (Mostrador).
 
-## Stack
+## Stack (AWS, us-east-1)
 
-- **`web/`** — App Next.js (App Router) desplegada en Vercel. Contiene el frontend, las Route Handlers de la API (`web/app/api/**`) y el backend del chatbot en Python (`web/backend/`, FastAPI).
-- **Base de datos**: Postgres en [Neon](https://neon.tech). Schema documentado en `db/schema.sql`.
-- **Storage de imágenes**: [Vercel Blob](https://vercel.com/docs/storage/vercel-blob).
-- **Email de recuperación de contraseña**: [Resend](https://resend.com), integrado en `web/app/api/auth/`.
-
-Sin dependencia de Supabase: la migración fue completa (DB, Storage, Auth, pagos).
-
-## Desarrollo local
-
-```bash
-cd web
-pnpm install
-pnpm dev
+```
+yamayorista.online ── CloudFront ─┬─ /api/*            → Lambda tienda-api → DynamoDB (tablas tienda-*)
+                                  ├─ /product-images/* → S3 (fotos)
+                                  └─ el resto          → S3 (web/out, sitio estático)
 ```
 
-Variables de entorno necesarias en `web/.env.local`: `DATABASE_URL` (Neon), `BLOB_READ_WRITE_TOKEN`, `RESEND_API_KEY`.
+- **`web/`**: Next.js exportado como sitio estático (`output: "export"`). Se publica con `pnpm publicar` (ver [web/README.md](web/README.md)).
+- **`api/`**: toda la API en una Lambda. Detalle en [api/README.md](api/README.md) y armado paso a paso en [api/CONSOLA.md](api/CONSOLA.md).
+- **Mostrador** se conecta por la API (`/api/sistema/*`) con la dirección `https://sistema:<SISTEMA_TOKEN>@yamayorista.online`.
+- **Emails** (recuperar contraseña, recordatorios): [Resend](https://resend.com), con `RESEND_API_KEY` en la Lambda.
+- `db/schema.sql`: el schema de la base Postgres anterior (Neon), de referencia: las tablas de DynamoDB usan los mismos nombres de columna.
 
-### Login con Google (OAuth 2.0)
+## Login con Google (OAuth 2.0)
 
-Login y registro con Google usan el flujo Authorization Code + PKCE (`web/lib/oauth.ts`, `web/app/api/auth/oauth/`). Requiere `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`, de un cliente OAuth "Aplicación web" en [Google Cloud Console](https://console.cloud.google.com/apis/credentials), con estas URIs de redireccionamiento autorizadas:
+Flujo Authorization Code + PKCE (`api/src/oauth.ts`). Requiere `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` en la Lambda, de un cliente OAuth "Aplicación web" en [Google Cloud Console](https://console.cloud.google.com/apis/credentials), con esta URI de redireccionamiento autorizada:
 
-- `http://localhost:3000/api/auth/oauth/google/callback`
 - `https://yamayorista.online/api/auth/oauth/google/callback`
 
-Si el email de Google ya tiene cuenta, entra a esa cuenta; si no, se crea el perfil sin contraseña ni teléfono (el teléfono se pide en el primer pedido). Sin las variables, el botón lleva a `/login` con un aviso.
-
-## Deploy
-
-Un solo proyecto de Vercel (`yaproyect1-web`) con dos [services](https://vercel.com/docs/services), definidos en `vercel.json` en la raíz del repo: `web` (Next.js, `web/`) atiende todo, salvo `/api/chat`, que va a `backend` (FastAPI, `web/backend/`). Para probar los dos juntos en local: `vercel dev` desde la raíz. El chatbot está comentado en `web/src/components/layout/AppShell.tsx` a la espera de una `GEMINI_API_KEY` nueva; mientras tanto se muestra un botón de WhatsApp.
+Si el email de Google ya tiene cuenta, entra a esa cuenta; si no, se crea el perfil sin contraseña ni teléfono (el teléfono se pide en el primer pedido).
