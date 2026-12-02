@@ -42,3 +42,5 @@ next-env.d.ts
 
 # copias de la base (scripts/db-export.mts): datos de clientes
 /.respaldos/
+
+blob-images/

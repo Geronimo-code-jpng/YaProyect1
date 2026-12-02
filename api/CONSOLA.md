@@ -129,6 +129,11 @@ CloudFront → **Functions → Create function**: nombre `tienda-rutas`, runtime
 ```js
 function handler(event) {
   var r = event.request;
+  if (r.headers.host && r.headers.host.value === 'www.yamayorista.online') {
+    var q = Object.keys(r.querystring).map(function (k) { return k + '=' + r.querystring[k].value; }).join('&');
+    return { statusCode: 301, statusDescription: 'Moved Permanently',
+      headers: { location: { value: 'https://yamayorista.online' + r.uri + (q ? '?' + q : '') } } };
+  }
   var u = r.uri;
   if (u.indexOf('/producto/') === 0) { r.uri = '/producto/_.html'; return r; }
   if (u === '/') { r.uri = '/index.html'; return r; }
@@ -138,7 +143,7 @@ function handler(event) {
 }
 ```
 
-(`/productos` → `/productos.html`, y todas las `/producto/59` → una sola página que lee el id de la dirección.)
+(`/productos` → `/productos.html`, y todas las `/producto/59` → una sola página que lee el id de la dirección. `www.yamayorista.online/...` → 301 a `yamayorista.online/...`.)
 
 ### 4.2 La política de caché de la API
 
@@ -216,10 +221,10 @@ Abrir `https://dxxxx.cloudfront.net`: tiene que verse la tienda con productos y 
 
 ## 7. El cambio de dominio (al final)
 
-1. **Certificado:** ACM (en us-east-1) → Request → Public → `yamayorista.online` (y `www.yamayorista.online` si se usa) → validación DNS: agregar el CNAME que muestra en el DNS y esperar *Issued*.
-2. Distribución → **General → Edit**: Alternate domain names `yamayorista.online`, Custom SSL certificate el de ACM.
+1. **Certificado:** ACM (en us-east-1) → Request → Public → `yamayorista.online` y `www.yamayorista.online` → validación DNS: agregar los CNAME que muestra en el DNS y esperar *Issued*.
+2. Distribución → **General → Edit**: Alternate domain names `yamayorista.online` y `www.yamayorista.online`, Custom SSL certificate el de ACM. (`www` lo redirige la función `tienda-rutas`.)
 3. Apagar Mostrador y correr `npm run migrar` sin `--seco`: deja DynamoDB igual que Neon.
-4. En el DNS, `yamayorista.online` → el `dxxxx.cloudfront.net` (ALIAS/ANAME, o CNAME si es un subdominio).
+4. En el DNS, `yamayorista.online` → el `dxxxx.cloudfront.net` (ALIAS/ANAME) y `www` → CNAME al mismo `dxxxx.cloudfront.net`.
 5. En Mostrador, versión nueva: Configuración → Página web → `https://sistema:<SISTEMA_TOKEN>@yamayorista.online` → Probar → Activar.
 6. Después de esto **no** volver a correr `migrar`: pisaría los pedidos nuevos.
 
