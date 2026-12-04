@@ -7,3 +7,5 @@ export { default as Toggle } from "./Toggle";
 export { default as Badge } from "./Badge";
 export { default as Card } from "./Card";
 export { default as Pagination, PAGE_SIZES } from "./Pagination";
+export { default as RefreshButton, esperarMinimo, MIN_SPIN_MS } from "./RefreshButton";
+export { default as LoadingBar } from "./LoadingBar";

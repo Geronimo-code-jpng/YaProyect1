@@ -1,7 +1,7 @@
 "use client";
 
-import { RefreshCw, Search } from "lucide-react";
-import { Button, Input, Select } from "../../ui";
+import { Search } from "lucide-react";
+import { Input, RefreshButton, Select } from "../../ui";
 import { ORDER_STATUSES, ORDER_STATUS_META } from "../lib";
 import type { DateRange, OrderSort, SourceFilter } from "./types";
 
@@ -18,7 +18,8 @@ interface OrdersToolbarProps {
   onSort: (v: OrderSort) => void;
   total: number;
   shown: number;
-  loading: boolean;
+  refreshing: boolean;
+  updatedAt: Date | null;
   onRefresh: () => void;
 }
 
@@ -35,7 +36,8 @@ export default function OrdersToolbar({
   onSort,
   total,
   shown,
-  loading,
+  refreshing,
+  updatedAt,
   onRefresh,
 }: OrdersToolbarProps) {
   return (
@@ -49,15 +51,12 @@ export default function OrdersToolbar({
               : `${shown} de ${total} pedidos`}
           </p>
         </div>
-        <Button
-          variant="secondary"
-          size="sm"
-          icon={RefreshCw}
-          loading={loading}
+        <RefreshButton
+          refreshing={refreshing}
+          updatedAt={updatedAt}
           onClick={onRefresh}
-        >
-          Actualizar
-        </Button>
+          loadingText="Buscando pedidos nuevos…"
+        />
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">

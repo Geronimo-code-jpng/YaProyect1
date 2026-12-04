@@ -1,7 +1,9 @@
 "use client";
 
 import { useDeferredValue, useMemo, useState } from "react";
+import clsx from "clsx";
 import { PackageOpen } from "lucide-react";
+import { LoadingBar } from "../../ui";
 import { useAdminProducts } from "./useAdminProducts";
 import ProductsToolbar from "./ProductsToolbar";
 import ProductsTable from "./ProductsTable";
@@ -26,11 +28,12 @@ export default function ProductsTab({ showToast }: ProductsTabProps) {
   const {
     products,
     loading,
+    refreshing,
     saving,
     formOpen,
     editing,
     editingLoading,
-    load,
+    refresh,
     updateFlag,
     openEdit,
     closeForm,
@@ -144,9 +147,11 @@ export default function ProductsTab({ showToast }: ProductsTabProps) {
         onSort={setSort}
         total={products.length}
         shown={filtered.length}
-        loading={loading}
-        onRefresh={load}
+        refreshing={refreshing}
+        onRefresh={refresh}
       />
+
+      <LoadingBar active={refreshing} label="Actualizando productos" />
 
       {loading && products.length === 0 ? (
         <div className="text-center py-20 text-gray-400">
@@ -163,7 +168,13 @@ export default function ProductsTab({ showToast }: ProductsTabProps) {
           </p>
         </div>
       ) : (
-        <>
+        <div
+          className={clsx(
+            "space-y-5 transition-opacity duration-300",
+            refreshing && "opacity-50 pointer-events-none",
+          )}
+          aria-busy={refreshing}
+        >
           <ProductsTable products={paged} {...rowHandlers} />
           <ProductList products={paged} {...rowHandlers} />
           <ProductsPagination
@@ -173,7 +184,7 @@ export default function ProductsTab({ showToast }: ProductsTabProps) {
             onPage={setPage}
             onPageSize={setPageSize}
           />
-        </>
+        </div>
       )}
 
       <ProductForm

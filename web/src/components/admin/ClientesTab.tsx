@@ -7,6 +7,7 @@ import {
   enviarRecordatorioCarritoAbandonado,
 } from "../../lib/catalogApi";
 import { formatFechaHora, formatFechaCorta } from "../../utils/formatFechaHora";
+import { LoadingBar, RefreshButton, esperarMinimo } from "../ui";
 
 const money = (n: number) => "$" + Math.round(Number(n) || 0).toLocaleString("es-AR");
 
@@ -172,16 +173,37 @@ export default function ClientesTab() {
     [],
   );
 
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const cargar = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const res = await fetchClientesAdmin();
       setData(res);
+      setUpdatedAt(new Date());
     } catch (e) {
       setError(e instanceof Error ? e.message : "Error cargando analítica de clientes");
     } finally {
       setLoading(false);
+    }
+  }, []);
+
+  // Recarga con el botón: deja las métricas a la vista (atenuadas) en vez de
+  // reemplazar todo por el cartel de carga.
+  const [refreshing, setRefreshing] = useState(false);
+  const recargar = useCallback(async () => {
+    setRefreshing(true);
+    const started = Date.now();
+    try {
+      const res = await fetchClientesAdmin();
+      setData(res);
+      setError(null);
+      setUpdatedAt(new Date());
+    } catch {
+      alert("No se pudieron actualizar las métricas");
+    } finally {
+      await esperarMinimo(started);
+      setRefreshing(false);
     }
   }, []);
 
@@ -322,20 +344,26 @@ export default function ClientesTab() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-center justify-between gap-3 mb-4">
         <h2 className="text-2xl font-black text-zinc-800 flex items-center gap-2">
           <i className="fas fa-chart-pie text-[#FF6600]"></i>
           Clientes y métricas
         </h2>
-        <button
-          onClick={cargar}
-          className="bg-zinc-100 hover:bg-zinc-200 text-zinc-700 px-4 py-2 rounded-lg font-bold text-sm flex items-center gap-2 transition"
-        >
-          <i className="fas fa-sync-alt"></i>
-          <span className="hidden sm:inline">Actualizar</span>
-        </button>
+        <RefreshButton
+          refreshing={refreshing}
+          updatedAt={updatedAt}
+          onClick={recargar}
+          loadingText="Recalculando métricas…"
+          compact
+        />
       </div>
 
+      <LoadingBar active={refreshing} label="Actualizando métricas" />
+
+      <div
+        className={`mt-2 transition-opacity duration-300 ${refreshing ? "opacity-50 pointer-events-none" : ""}`}
+        aria-busy={refreshing}
+      >
       {/* KPIs */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
         <Kpi label="Ingresos (pagado)" value={money(m.ingresos_totales)} accent="text-[#FF6600]" />
@@ -1113,6 +1141,7 @@ export default function ClientesTab() {
       <p className="text-center text-[11px] text-gray-300 mt-6">
         Generado {formatFechaHora(data.generado_en)}
       </p>
+      </div>
     </div>
   );
 }

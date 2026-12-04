@@ -1,8 +1,8 @@
 "use client";
 
-import { RefreshCw, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import clsx from "clsx";
-import Button from "../../ui/Button";
+import RefreshButton from "../../ui/RefreshButton";
 import Input from "../../ui/Input";
 import Select from "../../ui/Select";
 import {
@@ -26,7 +26,7 @@ interface ProductsToolbarProps {
   onSort: (v: SortKey) => void;
   total: number;
   shown: number;
-  loading: boolean;
+  refreshing: boolean;
   onRefresh: () => void;
 }
 
@@ -53,7 +53,7 @@ export default function ProductsToolbar({
   onSort,
   total,
   shown,
-  loading,
+  refreshing,
   onRefresh,
 }: ProductsToolbarProps) {
   return (
@@ -72,15 +72,7 @@ export default function ProductsToolbar({
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            icon={RefreshCw}
-            onClick={onRefresh}
-            loading={loading}
-          >
-            Refrescar
-          </Button>
+          <RefreshButton refreshing={refreshing} onClick={onRefresh} label="Refrescar" />
         </div>
       </div>
 

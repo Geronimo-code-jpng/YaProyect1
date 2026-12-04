@@ -1,8 +1,9 @@
 "use client";
 
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import clsx from "clsx";
 import { Inbox } from "lucide-react";
-import { Pagination, PAGE_SIZES } from "../../ui";
+import { LoadingBar, Pagination, PAGE_SIZES } from "../../ui";
 import { useAdminOrders } from "./useAdminOrders";
 import OrderStatsCards from "./OrderStatsCards";
 import OrdersToolbar from "./OrdersToolbar";
@@ -137,9 +138,12 @@ export default function PedidosTab({ showToast }: PedidosTabProps) {
         onSort={setSort}
         total={orders.orders.length}
         shown={filtered.length}
-        loading={orders.loading}
-        onRefresh={() => orders.refresh()}
+        refreshing={orders.refreshing}
+        updatedAt={orders.updatedAt}
+        onRefresh={() => orders.refresh({ manual: true })}
       />
+
+      <LoadingBar active={orders.refreshing} label="Actualizando pedidos" />
 
       {orders.error && (
         <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
@@ -162,7 +166,13 @@ export default function PedidosTab({ showToast }: PedidosTabProps) {
           </p>
         </div>
       ) : (
-        <>
+        <div
+          className={clsx(
+            "space-y-5 transition-opacity duration-300",
+            orders.refreshing && "opacity-50 pointer-events-none",
+          )}
+          aria-busy={orders.refreshing}
+        >
           <OrdersTable orders={paged} onView={handleView} />
           <OrderList orders={paged} onView={handleView} />
           <Pagination
@@ -173,7 +183,7 @@ export default function PedidosTab({ showToast }: PedidosTabProps) {
             onPageSize={setPageSize}
             label="pedidos"
           />
-        </>
+        </div>
       )}
 
       <OrderDetailModal order={editing} open={modalOpen} onClose={closeModal} />

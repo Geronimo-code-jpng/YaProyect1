@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useProducts } from "../../../contexts/ProductContext";
 import { updateProductoAdmin, fetchProductoById } from "../../../lib/catalogApi";
 import { processProductImageReplacement } from "../../../utils/imageFileHandler";
+import { esperarMinimo } from "../../ui";
 import type { AdminProduct, ProductFlag, ProductFormValues } from "./types";
 
 type ToastType = "success" | "error" | "info";
@@ -21,6 +22,8 @@ export function useAdminProducts({ showToast }: Options) {
 
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [loading, setLoading] = useState(false);
+  // Recarga pedida con el botón: anima el botón y muestra la barra de carga
+  const [refreshing, setRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const [formOpen, setFormOpen] = useState(false);
@@ -32,13 +35,24 @@ export function useAdminProducts({ showToast }: Options) {
     try {
       const list = (await loadProductsForAdmin()) || [];
       setProducts(list as AdminProduct[]);
+      return true;
     } catch (err) {
       console.error("Error cargando productos:", err);
       showToast("Error al cargar productos", "error");
+      return false;
     } finally {
       setLoading(false);
     }
   }, [loadProductsForAdmin, showToast]);
+
+  const refresh = useCallback(async () => {
+    setRefreshing(true);
+    const started = Date.now();
+    const ok = await load();
+    await esperarMinimo(started);
+    setRefreshing(false);
+    if (ok) showToast("Productos actualizados", "success");
+  }, [load, showToast]);
 
   useEffect(() => {
     load();
@@ -132,11 +146,13 @@ export function useAdminProducts({ showToast }: Options) {
   return {
     products,
     loading,
+    refreshing,
     saving,
     formOpen,
     editing,
     editingLoading,
     load,
+    refresh,
     updateFlag,
     openEdit,
     closeForm,
