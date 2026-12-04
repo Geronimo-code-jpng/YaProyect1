@@ -58,7 +58,6 @@ export default function CartPage() {
     cartTotal,
     clearCart,
     replaceCart,
-    markCartAsConverted,
   } = useCart();
   const { user } = useAuth();
   const { showSuccess, showError } = useAlert();
@@ -289,7 +288,6 @@ export default function CartPage() {
       );
       sessionStorage.removeItem(CHECKOUT_KEY);
       setPedidoEnviado(true);
-      markCartAsConverted();
       clearCart();
       showSuccess("¡Pedido enviado! Lo revisaremos a la brevedad.");
       router.replace("/thankyoupage");

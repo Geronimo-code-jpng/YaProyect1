@@ -151,37 +151,6 @@ export async function fetchPedidosAdmin(signal?: AbortSignal): Promise<any[]> {
   return api("/api/admin/pedidos", signal ? { signal } : undefined);
 }
 
-// --- Actividad de carrito / analítica de clientes ---
-
-// Best-effort: espeja el carrito del navegador para métricas del admin. Nunca
-// tira el flujo del usuario si falla, y usa keepalive para sobrevivir a una
-// navegación inmediata.
-export async function trackCartActivity(data: Record<string, unknown>): Promise<void> {
-  try {
-    await fetch(`${BASE}/api/carrito-actividad`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
-      keepalive: true,
-    });
-  } catch {
-    /* ignorar: es solo telemetría */
-  }
-}
-
-export async function markCartConverted(sessionId: string): Promise<void> {
-  try {
-    await fetch(`${BASE}/api/carrito-actividad/convertir`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ session_id: sessionId }),
-      keepalive: true,
-    });
-  } catch {
-    /* ignorar */
-  }
-}
-
 export async function fetchClientesAdmin(): Promise<any> {
   return api("/api/admin/clientes");
 }
