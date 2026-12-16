@@ -25,6 +25,7 @@ import PriceChangeAlert from "../components/cart/PriceChangeAlert";
 import SugerenciasCarrito from "../components/cart/SugerenciasCarrito";
 import { RECARGO_TRANSFERENCIA, recargoDe } from "../utils/recargoTransferencia";
 import { usePromoEnvio, tieneEnvioGratis, promoAlMandar } from "../utils/usePromoEnvio";
+import { sugeridosDelCarrito } from "../lib/sugeridos";
 
 // Lo que la persona va completando para el pedido. Se guarda en la pestaña:
 // en Android, si sale a WhatsApp o al banco a copiar el alias, el celular
@@ -269,6 +270,8 @@ export default function CartPage() {
         notas: orderData.notas.trim() || null,
         user_id: user?.id || null,
         envio_gratis: envioGratis,
+        // Lo que sumó desde "¿Te olvidaste de algo?", para la analítica del admin
+        sugeridos: sugeridosDelCarrito(cart),
       };
 
       const data = await createPedido(pedidoData);
@@ -314,6 +317,7 @@ export default function CartPage() {
         tipo: item.tipo || "Bulto",
         quantity_per_bundle: item.quantity_per_bundle,
         imagen: item.Imagen || item.imagen,
+        origen: item.origen,
       })),
       priceChangesDb,
     );

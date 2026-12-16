@@ -5,6 +5,7 @@ import type { Product, CartItem } from "../../types";
 import Link from "next/link";
 import Image from "next/image";
 import { useCart } from "../../contexts/CartContext";
+import CantidadEditable from "../CantidadEditable";
 import {
   escalasDe,
   hay,
@@ -347,12 +348,16 @@ export default function ProductsGrid({ products }: { products: any; onAddToCart?
                       <button aria-label="Uno menos" onClick={(e) => cambiarCantidad(producto, tipo, e, -1)} className={boton}>
                         <i className={`fas ${item.cantidad > 1 ? "fa-minus" : "fa-trash-alt"} text-sm`}></i>
                       </button>
-                      <span className="font-black text-gray-900 tabular-nums text-center leading-none">
+                      <CantidadEditable
+                        cantidad={item.cantidad}
+                        alCambiar={(n) => (n > 0 ? updateQuantity(producto.Id, n, tipo) : removeFromCart(producto.Id, tipo))}
+                        className="flex-1 self-stretch flex flex-col items-center justify-center font-black text-gray-900 tabular-nums text-center leading-none"
+                      >
                         {item.cantidad}
                         <span className="block text-[10px] font-bold text-gray-500">
                           {tipo === "Bulto" ? (item.cantidad === 1 ? "bulto" : "bultos") : (item.cantidad === 1 ? "unidad" : "unidades")}
                         </span>
-                      </span>
+                      </CantidadEditable>
                       <button aria-label="Uno más" onClick={(e) => cambiarCantidad(producto, tipo, e, 1)} className={boton}>
                         <i className="fas fa-plus text-sm"></i>
                       </button>

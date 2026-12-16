@@ -14,6 +14,8 @@ export interface CartValidationItem {
   oferta?: string;
   descuento?: number;
   discount?: number;
+  /** De dónde entró al carrito (ver lib/sugeridos) */
+  origen?: string;
 }
 
 export interface PriceChange {

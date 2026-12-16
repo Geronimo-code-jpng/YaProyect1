@@ -31,11 +31,13 @@ import React, { useState, useEffect, useRef } from "react";
 import { fetchProductosCompartido } from "../../lib/catalogApi";
 import PhraseGroup from "./BucleSlogan";
 import { precioBulto } from "../../lib/presentaciones";
+import { aTarjeta, hayBulto } from "../home/FilaProductos";
+import { BotonAgregar } from "../home/HomeProductCard";
 import type { Product } from "../../types";
 
 export default function NavBar() {
   const { user, userProfile } = useAuth();
-  const { cartCount, cartTotal } = useCart();
+  const { cartCount, cartTotal, entradas } = useCart();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -73,8 +75,27 @@ export default function NavBar() {
           .sort((a, b) => Number(!!b.Stock) - Number(!!a.Stock))
           .slice(0, 6);
 
+  // Se cierra al tocar fuera del buscador. No con el blur del cuadro: escribir
+  // la cantidad de un producto de la lista le saca el foco y la cerraba.
+  useEffect(() => {
+    if (!sugerenciasAbiertas) return;
+    const tocarAfuera = (e: PointerEvent) => {
+      if (!(e.target as Element)?.closest?.("[data-buscador]")) setSugerenciasAbiertas(false);
+    };
+    document.addEventListener("pointerdown", tocarAfuera);
+    return () => document.removeEventListener("pointerdown", tocarAfuera);
+  }, [sugerenciasAbiertas]);
+
   const buscador = (
-    <div className="relative w-full">
+    <div
+      data-buscador
+      className="relative w-full"
+      // Con el teclado (Tab) el foco se va a otra cosa: ahí también se cierra
+      onBlur={(e) => {
+        const a = e.relatedTarget as Node | null;
+        if (a && !e.currentTarget.contains(a)) setSugerenciasAbiertas(false);
+      }}
+    >
       <Search
         size={18}
         className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
@@ -84,7 +105,6 @@ export default function NavBar() {
         value={busqueda}
         onChange={(e) => escribir(e.target.value)}
         onFocus={() => setSugerenciasAbiertas(true)}
-        onBlur={() => setSugerenciasAbiertas(false)}
         onKeyDown={(e) => e.key === "Escape" && setSugerenciasAbiertas(false)}
         placeholder="Buscá bebidas, almacén, limpieza…"
         aria-label="Buscar productos"
@@ -101,31 +121,39 @@ export default function NavBar() {
               No encontramos productos con “{busqueda.trim()}”
             </p>
           ) : (
-            sugerencias.map((p) => (
-              <Link
-                key={p.Id}
-                href={`/producto/${p.Id}`}
-                onClick={() => {
-                  setSugerenciasAbiertas(false);
-                  setBusqueda("");
-                }}
-                className="flex items-center gap-3 px-4 py-2.5 hover:bg-orange-50 transition"
-              >
-                <div className="relative w-10 h-10 shrink-0">
-                  <Image
-                    src={p.Imagen || p.imagen || "/producto-placeholder.svg"}
-                    alt=""
-                    fill
-                    sizes="40px"
-                    className="object-contain mix-blend-multiply"
-                  />
+            sugerencias.map((p) => {
+              const conStock = hayBulto(p);
+              return (
+                // Nombre y foto llevan al producto; el − / + suma al carrito sin cerrar la lista
+                <div key={p.Id} className="flex items-center gap-3 px-4 py-2.5 hover:bg-orange-50 transition">
+                  <Link
+                    href={`/producto/${p.Id}`}
+                    onClick={() => {
+                      setSugerenciasAbiertas(false);
+                      setBusqueda("");
+                    }}
+                    className="flex flex-1 min-w-0 items-center gap-3"
+                  >
+                    <div className="relative w-10 h-10 shrink-0">
+                      <Image
+                        src={p.Imagen || p.imagen || "/producto-placeholder.svg"}
+                        alt=""
+                        fill
+                        sizes="40px"
+                        className="object-contain mix-blend-multiply"
+                      />
+                    </div>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-bold text-gray-800 line-clamp-1">{p.nombre}</span>
+                      <span className={`block text-sm font-black ${conStock ? "text-[#f74d00]" : "text-gray-400"}`}>
+                        {conStock ? `$${precioBulto(p).toLocaleString("es-AR")}` : "Sin stock"}
+                      </span>
+                    </span>
+                  </Link>
+                  {conStock && <BotonAgregar product={aTarjeta(p)} className="w-28 h-9 shrink-0" />}
                 </div>
-                <span className="flex-1 text-sm font-bold text-gray-800 line-clamp-1">{p.nombre}</span>
-                <span className={`text-sm font-black ${p.Stock ? "text-[#f74d00]" : "text-gray-400"}`}>
-                  {p.Stock ? `$${precioBulto(p).toLocaleString("es-AR")}` : "Sin stock"}
-                </span>
-              </Link>
-            ))
+              );
+            })
           )}
           <button
             type="submit"
@@ -366,12 +394,16 @@ export default function NavBar() {
                 onClick={toggleCart}
                 className="cursor-pointer flex items-center gap-3 text-white bg-white/15 hover:bg-white/25 px-4 py-2 rounded-full font-bold transition"
               >
-                <div className="relative">
+                {/* key: cada vez que entra algo se vuelve a montar y arranca la sacudida de nuevo */}
+                <div
+                  key={entradas}
+                  className={`relative ${entradas ? "motion-safe:animate-[sacudirChanguito_0.35s_ease-out]" : ""}`}
+                >
                   <ShoppingCart color="#FFFFFF" fill="#FFFFFF" />
                   {cartCount > 0 && (
                     <span
                       id="cartCountBadge"
-                      className="absolute -top-2.5 -right-2.5 bg-white text-[#f74d00] text-[11px] font-black min-w-5 h-5 px-1 flex items-center justify-center rounded-full shadow"
+                      className={`${entradas ? "motion-safe:animate-[saltoContador_0.3s_ease-out]" : ""} absolute -top-2.5 -right-2.5 bg-white text-[#f74d00] text-[11px] font-black min-w-5 h-5 px-1 flex items-center justify-center rounded-full shadow`}
                     >
                       {cartCount}
                     </span>

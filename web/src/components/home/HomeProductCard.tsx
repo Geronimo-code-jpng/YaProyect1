@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Check, Minus, Plus, ShoppingCart } from "lucide-react";
 import { useCart } from '../../contexts/CartContext';
+import CantidadEditable from "../CantidadEditable";
 
 export function agregarAlCarrito(addToCart, product, quantity) {
     // Preparar el producto para el carrito con la estructura correcta
@@ -20,7 +21,9 @@ export function agregarAlCarrito(addToCart, product, quantity) {
       Oferta: product.Oferta || product.discount,
       originalPrice: product.originalPrice,
       discount: product.discount,
-      inStock: product.inStock
+      inStock: product.inStock,
+      // De dónde entró (solo cuenta si el producto no estaba ya en el carrito)
+      ...(product.origen ? { origen: product.origen } : {}),
     };
 
     addToCart(productForCart as any);
@@ -53,7 +56,7 @@ export function agregarAlCarrito(addToCart, product, quantity) {
  * La cantidad sale del carrito, así coincide en todas las tarjetas del mismo producto.
  * `cantidad`: cuántos agrega el primer toque (ej. lo justo para llegar a una escala).
  */
-export function BotonAgregar({ product, className = "", cantidad = 1 }) {
+export function BotonAgregar({ product, className = "", cantidad = 1, origen = undefined }) {
   const { cart, addToCart, updateQuantity, removeFromCart } = useCart();
   const [recien, setRecien] = useState(false);
   const id = product.id || product.Id;
@@ -83,7 +86,7 @@ export function BotonAgregar({ product, className = "", cantidad = 1 }) {
   if (!enCarrito) {
     return (
       <button
-        onClick={(e) => { parar(e); agregarAlCarrito(addToCart, product, cantidad); setRecien(true); }}
+        onClick={(e) => { parar(e); agregarAlCarrito(addToCart, origen ? { ...product, origen } : product, cantidad); setRecien(true); }}
         className={`${className} rounded-xl font-bold text-sm bg-[#f74d00] hover:bg-[#e04400] text-white flex items-center justify-center gap-2 transition active:scale-95`}
       >
         <ShoppingCart className="w-4 h-4" /> Agregar{cantidad > 1 ? ` ${cantidad}` : ""}
@@ -105,7 +108,11 @@ export function BotonAgregar({ product, className = "", cantidad = 1 }) {
       >
         <Minus className="w-4 h-4" />
       </button>
-      <span className="font-black text-gray-900 tabular-nums">{enCarrito.cantidad}</span>
+      <CantidadEditable
+        cantidad={enCarrito.cantidad}
+        alCambiar={(n) => (n > 0 ? updateQuantity(id, n, tipo) : removeFromCart(id, tipo))}
+        className="flex-1 self-stretch flex items-center justify-center font-black text-gray-900 tabular-nums"
+      />
       <button aria-label="Uno más" className={boton} onClick={(e) => { parar(e); agregarAlCarrito(addToCart, product, 1); }}>
         <Plus className="w-4 h-4" />
       </button>
