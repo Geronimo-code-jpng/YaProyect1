@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Check, Minus, Plus, ShoppingCart } from "lucide-react";
 import { useCart } from '../../contexts/CartContext';
+import CantidadEditable from "../CantidadEditable";
 
 export function agregarAlCarrito(addToCart, product, quantity) {
     // Preparar el producto para el carrito con la estructura correcta
@@ -105,7 +106,11 @@ export function BotonAgregar({ product, className = "", cantidad = 1 }) {
       >
         <Minus className="w-4 h-4" />
       </button>
-      <span className="font-black text-gray-900 tabular-nums">{enCarrito.cantidad}</span>
+      <CantidadEditable
+        cantidad={enCarrito.cantidad}
+        alCambiar={(n) => (n > 0 ? updateQuantity(id, n, tipo) : removeFromCart(id, tipo))}
+        className="flex-1 self-stretch flex items-center justify-center font-black text-gray-900 tabular-nums"
+      />
       <button aria-label="Uno más" className={boton} onClick={(e) => { parar(e); agregarAlCarrito(addToCart, product, 1); }}>
         <Plus className="w-4 h-4" />
       </button>

@@ -29,6 +29,8 @@ interface CartContextValue {
   cartCount: number;
   isCartOpen: boolean;
   setIsCartOpen: (open: boolean) => void;
+  /** Sube cada vez que entra algo al carrito (de cualquier botón): el changuito se sacude. */
+  entradas: number;
 }
 
 const CartContext = createContext<CartContextValue | null>(null);
@@ -46,6 +48,16 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+  const [entradas, setEntradas] = useState(0);
+
+  // Entró algo: se sacude el changuito y, en los celulares que lo permiten
+  // (Android; el iPhone no deja), vibra
+  const avisarEntrada = () => {
+    setEntradas((n) => n + 1);
+    try {
+      navigator.vibrate?.(30);
+    } catch {}
+  };
 
   // Cargar el carrito guardado recién en el cliente (localStorage no existe en SSR)
   useEffect(() => {
@@ -84,6 +96,7 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
       console.error("Error: El producto no tiene un ID válido", product);
       return;
     }
+    avisarEntrada();
     setCart((prev) => {
       const productId = String(product.Id);
       const productType = product.tipo || "Bulto";
@@ -137,6 +150,10 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
 
   const updateQuantity = (id: number | string, cantidad: number, tipo: string | null = null) => {
     if (cantidad < 1) return;
+    const antes = cart.find(
+      (item) => String(item.Id) === String(id) && (!tipo || (item.tipo || "Bulto") === tipo)
+    );
+    if (antes && cantidad > antes.cantidad) avisarEntrada();
     setCart((prev) =>
       prev.map((item) => {
         const matchesId = String(item.Id) === String(id);
@@ -157,7 +174,7 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
     <CartContext.Provider
       value={{
         cart, addToCart, removeFromCart, updateQuantity, clearCart, replaceCart,
-        cartTotal, cartCount, isCartOpen, setIsCartOpen,
+        cartTotal, cartCount, isCartOpen, setIsCartOpen, entradas,
       }}
     >
       {children}
