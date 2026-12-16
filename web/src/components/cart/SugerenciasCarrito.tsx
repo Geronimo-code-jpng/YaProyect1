@@ -97,7 +97,7 @@ export default function SugerenciasCarrito() {
         {deSusCompras ? "Lo que llevaste en otros pedidos" : "Lo que más se llevan nuestros clientes"}
       </p>
       <div className="space-y-2">
-        {elegidos.map(({ p }) => {
+        {elegidos.map(({ p, deSusCompras: suya }) => {
           const producto = aTarjeta(p);
           return (
             <div key={p.Id} className="flex items-center gap-3 rounded-xl border border-gray-100 p-2">
@@ -113,7 +113,11 @@ export default function SugerenciasCarrito() {
                   )}
                 </p>
               </div>
-              <BotonAgregar product={producto} className="w-28 h-9 shrink-0" />
+              <BotonAgregar
+                product={producto}
+                origen={suya ? "sugerencia-recompra" : "sugerencia-mas-vendido"}
+                className="w-28 h-9 shrink-0"
+              />
             </div>
           );
         })}

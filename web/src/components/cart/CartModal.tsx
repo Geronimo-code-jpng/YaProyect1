@@ -17,6 +17,7 @@ import type { PriceChange } from "../../utils/validateCartItems";
 import PriceChangeAlert from "./PriceChangeAlert";
 import { RECARGO_TRANSFERENCIA, recargoDe } from "../../utils/recargoTransferencia";
 import { usePromoEnvio, tieneEnvioGratis, promoAlMandar } from "../../utils/usePromoEnvio";
+import { sugeridosDelCarrito } from "../../lib/sugeridos";
 
 export default function CartModal() {
   const router = useRouter();
@@ -276,6 +277,8 @@ export default function CartModal() {
         notas: orderData.notas.trim() || null,
         user_id: user?.id || null,
         envio_gratis: envioGratis,
+        // Lo que sumó desde "¿Te olvidaste de algo?", para la analítica del admin
+        sugeridos: sugeridosDelCarrito(cart),
       };
 
       await createPedido(pedidoData);
@@ -314,6 +317,7 @@ export default function CartModal() {
         tipo: item.tipo || "Bulto",
         quantity_per_bundle: item.quantity_per_bundle,
         imagen: item.Imagen || item.imagen,
+        origen: item.origen,
       })),
       priceChangesDb,
     );
