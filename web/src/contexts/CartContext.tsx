@@ -16,11 +16,13 @@ interface CartItem extends Product {
   quantity_per_bundle: number;
   oferta?: string;
   descuento?: number;
+  /** De dónde entró al carrito (ej. "sugerencia-recompra"): ver lib/sugeridos. */
+  origen?: string;
 }
 
 interface CartContextValue {
   cart: CartItem[];
-  addToCart: (product: Product & { cantidad?: number; tipo?: string }) => void;
+  addToCart: (product: Product & { cantidad?: number; tipo?: string; origen?: string }) => void;
   removeFromCart: (id: number | string, tipo?: string | null) => void;
   updateQuantity: (id: number | string, cantidad: number, tipo?: string | null) => void;
   clearCart: () => void;
@@ -91,7 +93,7 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [cart, hydrated]);
 
-  const addToCart = (product: Product & { cantidad?: number; tipo?: string }) => {
+  const addToCart = (product: Product & { cantidad?: number; tipo?: string; origen?: string }) => {
     if (!product.Id) {
       console.error("Error: El producto no tiene un ID válido", product);
       return;

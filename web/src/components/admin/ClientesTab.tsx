@@ -84,6 +84,8 @@ interface Metricas {
   carritos_seguimiento_total: number;
   tasa_conversion_carritos: number;
   top_productos: { Id: number | string | null; nombre: string; unidades: number; ingresos: number }[];
+  /** "¿Te olvidaste de algo?" del carrito. No viene si la API es anterior. */
+  sugerencias?: Sugerencias;
   ingresos_por_mes: {
     mes: string;
     ingresos: number;
@@ -93,6 +95,24 @@ interface Metricas {
     ingresos_invitado: number;
     pedidos_invitado: number;
   }[];
+}
+interface SumaSugerencia {
+  pedidos: number;
+  unidades: number;
+  ventas: number;
+}
+interface Sugerencias {
+  desde: string | null;
+  pedidos_pagados: number;
+  pedidos_con_sugerido: number;
+  unidades: number;
+  ventas: number;
+  tasa_pedidos: number;
+  parte_de_ingresos: number;
+  pendiente: SumaSugerencia;
+  por_origen: { recompra: SumaSugerencia; mas_vendido: SumaSugerencia };
+  productos: { Id: number | string; nombre: string; veces: number; unidades: number; ventas: number }[];
+  por_mes: { mes: string; pedidos: number; ventas: number }[];
 }
 interface Payload {
   generado_en: string;
@@ -130,6 +150,70 @@ function Kpi({
         {label}
       </div>
       {sub && <div className="text-[11px] text-gray-400 font-medium mt-0.5">{sub}</div>}
+    </div>
+  );
+}
+
+// Lo que vendió "¿Te olvidaste de algo?" (abajo de "Enviar pedido")
+function SeccionSugerencias({ s }: { s?: Sugerencias }) {
+  const fecha = (iso: string) =>
+    new Date(iso).toLocaleDateString("es-AR", { day: "numeric", month: "short", year: "numeric" });
+  return (
+    <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 mb-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
+        <h3 className="font-black text-gray-700 text-sm uppercase tracking-wide flex items-center gap-2">
+          <i className="fas fa-lightbulb text-[#FF6600]"></i>
+          “¿Te olvidaste de algo?” en el carrito
+        </h3>
+        <span className="text-[11px] font-bold text-gray-400">
+          {s?.desde ? `Medido desde el ${fecha(s.desde)} · solo pedidos pagados` : ""}
+        </span>
+      </div>
+      {!s || !s.desde ? (
+        <p className="text-sm text-gray-400 font-medium">
+          Se empieza a medir con los pedidos nuevos: todavía no hay ninguno con este dato.
+        </p>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+            <Kpi label="Ventas que generó" value={money(s.ventas)} accent="text-[#FF6600]" sub={`${s.parte_de_ingresos}% de lo vendido`} />
+            <Kpi
+              label="Pedidos que sumaron algo"
+              value={s.pedidos_con_sugerido}
+              sub={`${s.tasa_pedidos}% de ${s.pedidos_pagados} pagados`}
+            />
+            <Kpi label="Unidades / bultos" value={s.unidades} />
+            <Kpi
+              label="Lo que ya compró"
+              value={money(s.por_origen.recompra.ventas)}
+              sub={`${s.por_origen.recompra.pedidos} pedidos · “¿Lo sumás de nuevo?”`}
+            />
+            <Kpi
+              label="Los más vendidos"
+              value={money(s.por_origen.mas_vendido.ventas)}
+              sub={`${s.por_origen.mas_vendido.pedidos} pedidos · “¿Te olvidaste de algo?”`}
+            />
+          </div>
+          {s.pendiente.pedidos > 0 && (
+            <p className="text-xs text-gray-500 font-medium mt-3">
+              Falta cobrar: {money(s.pendiente.ventas)} en {s.pendiente.pedidos} pedido(s) todavía sin pagar.
+            </p>
+          )}
+          {s.productos.length > 0 && (
+            <div className="mt-4 space-y-2">
+              <p className="text-xs font-bold text-gray-500 uppercase tracking-wide">Lo que más se sumó desde ahí</p>
+              {s.productos.map((p, i) => (
+                <div key={String(p.Id)} className="flex items-center gap-3 text-sm">
+                  <span className="w-5 text-right font-black text-gray-300">{i + 1}</span>
+                  <span className="flex-1 font-bold text-gray-700 truncate">{p.nombre}</span>
+                  <span className="font-bold text-gray-500">{p.veces} ped. · {p.unidades} u.</span>
+                  <span className="w-24 text-right font-black text-[#FF6600]">{money(p.ventas)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }
@@ -430,6 +514,8 @@ export default function ClientesTab() {
           sub={`${m.cuentas_total} cuentas`}
         />
       </div>
+
+      <SeccionSugerencias s={m.sugerencias} />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
         {/* Ingresos por mes */}

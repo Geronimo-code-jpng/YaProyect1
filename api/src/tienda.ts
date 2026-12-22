@@ -6,6 +6,7 @@ import { json, jsonCached, redirigir, leerCookie } from "./http";
 import { normalizarEmail, perfilesPorEmail } from "./email";
 import { promoEnvio } from "./promoEnvio";
 import { acumularVentas, ventasPorProducto } from "./ventas";
+import { limpiarSugeridos, resumenSugerencias } from "./sugerencias";
 import { subrubroWeb } from "./subrubrosWeb";
 import { abandonedCartEmail, reminderNoPurchaseEmail } from "./emailTemplates";
 import { guardarFotoDeProducto } from "./imagenes";
@@ -133,6 +134,10 @@ export async function pedidoCrear(r: Request) {
     sin_recibir: "1",
   };
   for (const f of CAMPOS_PEDIDO) if (f in body) pedido[f] = body[f];
+  // Lo que sumó desde "¿Te olvidaste de algo?" (ver sugerencias.ts). Una
+  // página vieja no lo manda: ese pedido queda fuera de la cuenta.
+  const sugeridos = limpiarSugeridos(body.sugeridos);
+  if (sugeridos) pedido.sugeridos = sugeridos;
   if (!pedido.user_id) delete pedido.user_id; // clave de un índice: no puede ser null
   await guardar(T.pedidos, pedido);
 
@@ -853,6 +858,7 @@ export async function adminClientes() {
       carritos_abandonados_total: carritosAbandonados.length,
       carritos_seguimiento_total: totalCarritos,
       tasa_conversion_carritos: totalCarritos > 0 ? Math.round((carritosConvertidos / totalCarritos) * 100) : 0,
+      sugerencias: resumenSugerencias(pedidosRows),
       top_productos: [...acumularVentas(pedidosRows as any).values()].sort((a, b) => b.unidades - a.unidades).slice(0, 15),
       ingresos_por_mes: [...ingresosPorMes.entries()]
         .map(([mes, v]) => ({ mes, ...v }))
