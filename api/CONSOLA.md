@@ -99,8 +99,8 @@ Ya creada:
          "Effect": "Allow",
          "Action": ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem",
                     "dynamodb:Query", "dynamodb:Scan", "dynamodb:BatchGetItem", "dynamodb:BatchWriteItem"],
-         "Resource": ["arn:aws:dynamodb:us-east-1:439155107619:table/tienda-*",
-                      "arn:aws:dynamodb:us-east-1:439155107619:table/tienda-*/index/*"]
+         "Resource": ["arn:aws:dynamodb:us-east-1:945379027829:table/tienda-*",
+                      "arn:aws:dynamodb:us-east-1:945379027829:table/tienda-*/index/*"]
        },
        {
          "Effect": "Allow",
@@ -200,7 +200,7 @@ Cada bucket tiene que tener una política parecida a esta (con su nombre y el ID
     "Principal": { "Service": "cloudfront.amazonaws.com" },
     "Action": "s3:GetObject",
     "Resource": "arn:aws:s3:::<bucket>/*",
-    "Condition": { "StringEquals": { "AWS:SourceArn": "arn:aws:cloudfront::439155107619:distribution/<ID>" } }
+    "Condition": { "StringEquals": { "AWS:SourceArn": "arn:aws:cloudfront::945379027829:distribution/<ID>" } }
   }]
 }
 ```
@@ -228,8 +228,78 @@ Abrir `https://dxxxx.cloudfront.net`: tiene que verse la tienda con productos y 
 5. En Mostrador, versión nueva: Configuración → Página web → `https://sistema:<SISTEMA_TOKEN>@yamayorista.online` → Probar → Activar.
 6. Después de esto **no** volver a correr `migrar`: pisaría los pedidos nuevos.
 
+## 8. Deploy automático con GitHub Actions
+
+El workflow `.github/workflows/deploy.yml` publica la API y el sitio con cada push a `main` que toque `api/` o `web/`. Entra a AWS con OIDC: no hay claves guardadas en GitHub. Se configura una sola vez.
+
+1. **IAM → Identity providers → Add provider** (si no está ya): OpenID Connect, Provider URL `https://token.actions.githubusercontent.com`, Audience `sts.amazonaws.com`.
+
+2. **IAM → Roles → Create role → Custom trust policy**, pegar esto. Solo deja entrar a la rama `main` de este repo:
+
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [{
+       "Effect": "Allow",
+       "Principal": { "Federated": "arn:aws:iam::945379027829:oidc-provider/token.actions.githubusercontent.com" },
+       "Action": "sts:AssumeRoleWithWebIdentity",
+       "Condition": {
+         "StringEquals": {
+           "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+           "token.actions.githubusercontent.com:sub": "repo:Geronimo-code-jpng/YaProyect1:ref:refs/heads/main"
+         }
+       }
+     }]
+   }
+   ```
+
+   Sin agregar permisos, nombre `tienda-publicar-github`, crear.
+
+3. En el rol → **Add permissions → Create inline policy → JSON**, con el bucket del sitio y el ID de la distribución, y guardarla como `tienda-publicar`:
+
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       {
+         "Effect": "Allow",
+         "Action": ["lambda:UpdateFunctionCode", "lambda:GetFunctionConfiguration"],
+         "Resource": "arn:aws:lambda:us-east-1:945379027829:function:tienda-api"
+       },
+       {
+         "Effect": "Allow",
+         "Action": "s3:ListBucket",
+         "Resource": "arn:aws:s3:::<bucket del sitio>"
+       },
+       {
+         "Effect": "Allow",
+         "Action": ["s3:PutObject", "s3:DeleteObject"],
+         "Resource": "arn:aws:s3:::<bucket del sitio>/*"
+       },
+       {
+         "Effect": "Allow",
+         "Action": "cloudfront:CreateInvalidation",
+         "Resource": "arn:aws:cloudfront::945379027829:distribution/<ID>"
+       }
+     ]
+   }
+   ```
+
+4. En GitHub → repo → **Settings → Secrets and variables → Actions → Variables → New repository variable**:
+
+   | Variable | Valor |
+   |---|---|
+   | `AWS_ROLE_ARN` | `arn:aws:iam::945379027829:role/tienda-publicar-github` |
+   | `BUCKET_SITIO` | el bucket del sitio (paso 2) |
+   | `DISTRIBUCION` | el ID de CloudFront (`E…`) |
+
+5. **Probar:** GitHub → Actions → *Deploy a AWS* → **Run workflow** en `main`. Si *Entrar a AWS* dice `Not authorized to perform sts:AssumeRoleWithWebIdentity`, el `sub` del paso 2 no coincide con el repo o la rama.
+
+Las variables de entorno de la Lambda no las toca el deploy: se siguen cambiando desde la consola.
+
 ## Después
 
-- **Cambios en la API:** `npm run zip` en `api/` y en Lambda → Code → Upload from → .zip.
-- **Cambios en la página:** `pnpm publicar` en `web/` (con las mismas dos variables).
+- **Cambios en la API y en la página:** se publican solos al llegar a `main` (paso 8). A mano, si hace falta:
+- **La API:** `npm run zip` en `api/` y en Lambda → Code → Upload from → .zip.
+- **La página:** `pnpm publicar` en `web/` (con las mismas dos variables).
 - **Logs de la API:** Lambda → tienda-api → Monitor → View CloudWatch logs.
