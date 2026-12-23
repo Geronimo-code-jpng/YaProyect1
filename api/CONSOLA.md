@@ -99,8 +99,8 @@ Ya creada:
          "Effect": "Allow",
          "Action": ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem",
                     "dynamodb:Query", "dynamodb:Scan", "dynamodb:BatchGetItem", "dynamodb:BatchWriteItem"],
-         "Resource": ["arn:aws:dynamodb:us-east-1:439155107619:table/tienda-*",
-                      "arn:aws:dynamodb:us-east-1:439155107619:table/tienda-*/index/*"]
+         "Resource": ["arn:aws:dynamodb:us-east-1:945379027829:table/tienda-*",
+                      "arn:aws:dynamodb:us-east-1:945379027829:table/tienda-*/index/*"]
        },
        {
          "Effect": "Allow",
@@ -200,7 +200,7 @@ Cada bucket tiene que tener una política parecida a esta (con su nombre y el ID
     "Principal": { "Service": "cloudfront.amazonaws.com" },
     "Action": "s3:GetObject",
     "Resource": "arn:aws:s3:::<bucket>/*",
-    "Condition": { "StringEquals": { "AWS:SourceArn": "arn:aws:cloudfront::439155107619:distribution/<ID>" } }
+    "Condition": { "StringEquals": { "AWS:SourceArn": "arn:aws:cloudfront::945379027829:distribution/<ID>" } }
   }]
 }
 ```
@@ -241,7 +241,7 @@ El workflow `.github/workflows/deploy.yml` publica la API y el sitio con cada pu
      "Version": "2012-10-17",
      "Statement": [{
        "Effect": "Allow",
-       "Principal": { "Federated": "arn:aws:iam::439155107619:oidc-provider/token.actions.githubusercontent.com" },
+       "Principal": { "Federated": "arn:aws:iam::945379027829:oidc-provider/token.actions.githubusercontent.com" },
        "Action": "sts:AssumeRoleWithWebIdentity",
        "Condition": {
          "StringEquals": {
@@ -253,9 +253,9 @@ El workflow `.github/workflows/deploy.yml` publica la API y el sitio con cada pu
    }
    ```
 
-   Sin agregar permisos, nombre `tienda-deploy`, crear.
+   Sin agregar permisos, nombre `tienda-publicar-github`, crear.
 
-3. En el rol → **Add permissions → Create inline policy → JSON**, con el bucket del sitio y el ID de la distribución, y guardarla como `tienda-deploy`:
+3. En el rol → **Add permissions → Create inline policy → JSON**, con el bucket del sitio y el ID de la distribución, y guardarla como `tienda-publicar`:
 
    ```json
    {
@@ -264,7 +264,7 @@ El workflow `.github/workflows/deploy.yml` publica la API y el sitio con cada pu
        {
          "Effect": "Allow",
          "Action": ["lambda:UpdateFunctionCode", "lambda:GetFunctionConfiguration"],
-         "Resource": "arn:aws:lambda:us-east-1:439155107619:function:tienda-api"
+         "Resource": "arn:aws:lambda:us-east-1:945379027829:function:tienda-api"
        },
        {
          "Effect": "Allow",
@@ -279,7 +279,7 @@ El workflow `.github/workflows/deploy.yml` publica la API y el sitio con cada pu
        {
          "Effect": "Allow",
          "Action": "cloudfront:CreateInvalidation",
-         "Resource": "arn:aws:cloudfront::439155107619:distribution/<ID>"
+         "Resource": "arn:aws:cloudfront::945379027829:distribution/<ID>"
        }
      ]
    }
@@ -289,7 +289,7 @@ El workflow `.github/workflows/deploy.yml` publica la API y el sitio con cada pu
 
    | Variable | Valor |
    |---|---|
-   | `AWS_ROLE_ARN` | `arn:aws:iam::439155107619:role/tienda-deploy` |
+   | `AWS_ROLE_ARN` | `arn:aws:iam::945379027829:role/tienda-publicar-github` |
    | `BUCKET_SITIO` | el bucket del sitio (paso 2) |
    | `DISTRIBUCION` | el ID de CloudFront (`E…`) |
 

@@ -94,4 +94,4 @@ jobs:
         env:
           BUCKET_SITIO: ${{ vars.BUCKET_SITIO }}
           DISTRIBUCION: ${{ vars.DISTRIBUCION }}
-        run: pnpm publicar
+        run: pnpm publicar web # solo el sitio: la API ya se publicó arriba
