@@ -1,0 +1,97 @@
+# Publica la tienda en AWS: la API en la Lambda y el sitio en S3 + CloudFront.
+# Corre solo con cada push a main que toque api/ o web/, y también a mano desde
+# GitHub → Actions → "Deploy a AWS" → "Run workflow".
+# Lo que hay que configurar una sola vez está en api/CONSOLA.md, paso 8.
+name: Deploy a AWS
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "api/**"
+      - "web/**"
+      - ".github/workflows/deploy.yml"
+      - "!**/*.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # para entrar a AWS con OIDC, sin claves guardadas
+
+# De a uno y sin cortar el que está corriendo: no deja una subida por la mitad.
+concurrency:
+  group: deploy-aws
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  FUNCION_API: tienda-api
+  SITIO: https://yamayorista.online
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Revisar la configuración
+        env:
+          AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+          BUCKET_SITIO: ${{ vars.BUCKET_SITIO }}
+          DISTRIBUCION: ${{ vars.DISTRIBUCION }}
+        run: |
+          faltan=0
+          for v in AWS_ROLE_ARN BUCKET_SITIO DISTRIBUCION; do
+            if [ -z "${!v}" ]; then
+              echo "::error::Falta la variable $v (Settings → Secrets and variables → Actions → Variables). Ver api/CONSOLA.md, paso 8."
+              faltan=1
+            fi
+          done
+          exit $faltan
+
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: web/package.json
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      # Primero se arma todo: si algo no compila, no se publica nada.
+      - name: Armar la API
+        working-directory: api
+        run: |
+          npm ci
+          npm run typecheck
+          npm run zip
+
+      - name: Armar el sitio
+        working-directory: web
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      - name: Entrar a AWS
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # La API va antes que el sitio, que puede necesitar rutas nuevas.
+      - name: Publicar la API
+        working-directory: api
+        run: |
+          aws lambda update-function-code --function-name "$FUNCION_API" --zip-file fileb://lambda.zip --query CodeSha256 --output text
+          aws lambda wait function-updated --function-name "$FUNCION_API"
+
+      # El ?deploy= cambia en cada corrida para que no conteste el caché.
+      - name: Probar la API
+        run: curl --fail --silent --show-error --output /dev/null --max-time 30 --retry 4 --retry-all-errors "$SITIO/api/configuracion?deploy=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+
+      - name: Publicar el sitio
+        working-directory: web
+        env:
+          BUCKET_SITIO: ${{ vars.BUCKET_SITIO }}
+          DISTRIBUCION: ${{ vars.DISTRIBUCION }}
+        run: pnpm publicar
