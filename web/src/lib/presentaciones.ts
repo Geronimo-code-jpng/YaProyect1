@@ -46,6 +46,9 @@ export const hayBulto = (p: Datos): boolean =>
 export const hayUnidad = (p: Datos): boolean =>
   tieneUnidad(p) && (p.stock_unidades == null ? p.Stock !== false : num(p.stock_unidades) > 0);
 
+/** Hay algo para vender, sea bulto o unidad. Lo que no, no se muestra en el catálogo ni en el buscador. */
+export const disponible = (p: Datos): boolean => p.Stock !== false && (hayBulto(p) || hayUnidad(p));
+
 export const hay = (p: Datos, tipo: Tipo): boolean => (tipo === "Unidad" ? hayUnidad(p) : hayBulto(p));
 
 // --------------------------------------------------- Descuento por cantidad

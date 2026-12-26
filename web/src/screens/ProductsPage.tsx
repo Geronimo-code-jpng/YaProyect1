@@ -3,10 +3,14 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useProducts } from "../contexts/ProductContext";
 import { ProductsGrid } from "../components/catalog";
+import { disponible } from "../lib/presentaciones";
 import { useSearchParams, useRouter } from "next/navigation";
 
 export default function ProductsPage() {
-  const { products, isLoading } = useProducts();
+  const { products: todos, isLoading } = useProducts();
+  // Lo que no tiene stock no se muestra: vuelve solo cuando el sistema manda
+  // stock. Los rubros y sub-rubros salen de acá, así no queda ninguno vacío.
+  const products = useMemo(() => (todos || []).filter((p) => p && disponible(p)), [todos]);
 
   const searchParams = useSearchParams();
   const router = useRouter();

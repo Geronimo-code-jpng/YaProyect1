@@ -30,7 +30,7 @@ import { usePathname, useSearchParams, useRouter } from "next/navigation";
 import React, { useState, useEffect, useRef } from "react";
 import { fetchProductosCompartido } from "../../lib/catalogApi";
 import PhraseGroup from "./BucleSlogan";
-import { precioBulto } from "../../lib/presentaciones";
+import { disponible, precioBulto, precioUnidad } from "../../lib/presentaciones";
 import { aTarjeta, hayBulto } from "../home/FilaProductos";
 import { BotonAgregar } from "../home/HomeProductCard";
 import type { Product } from "../../types";
@@ -72,7 +72,6 @@ export default function NavBar() {
       ? []
       : productos
           .filter((p) => (p.nombre || "").toLowerCase().includes(textoBuscado))
-          .sort((a, b) => Number(!!b.Stock) - Number(!!a.Stock))
           .slice(0, 6);
 
   // Se cierra al tocar fuera del buscador. No con el blur del cuadro: escribir
@@ -122,7 +121,8 @@ export default function NavBar() {
             </p>
           ) : (
             sugerencias.map((p) => {
-              const conStock = hayBulto(p);
+              // Sin un bulto entero quedan solo unidades: se eligen en la página del producto
+              const conBulto = hayBulto(p);
               return (
                 // Nombre y foto llevan al producto; el − / + suma al carrito sin cerrar la lista
                 <div key={p.Id} className="flex items-center gap-3 px-4 py-2.5 hover:bg-orange-50 transition">
@@ -145,12 +145,14 @@ export default function NavBar() {
                     </div>
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-bold text-gray-800 line-clamp-1">{p.nombre}</span>
-                      <span className={`block text-sm font-black ${conStock ? "text-[#f74d00]" : "text-gray-400"}`}>
-                        {conStock ? `$${precioBulto(p).toLocaleString("es-AR")}` : "Sin stock"}
+                      <span className="block text-sm font-black text-[#f74d00]">
+                        {conBulto
+                          ? `$${precioBulto(p).toLocaleString("es-AR")}`
+                          : `$${(precioUnidad(p) ?? 0).toLocaleString("es-AR")} la unidad`}
                       </span>
                     </span>
                   </Link>
-                  {conStock && <BotonAgregar product={aTarjeta(p)} className="w-28 h-9 shrink-0" />}
+                  {conBulto && <BotonAgregar product={aTarjeta(p)} className="w-28 h-9 shrink-0" />}
                 </div>
               );
             })
@@ -169,7 +171,8 @@ export default function NavBar() {
   useEffect(() => {
     const loadCategories = async () => {
       try {
-        const data = await fetchProductosCompartido();
+        // Sin lo que no tiene stock: ni en el buscador ni un sub-rubro vacío en el menú
+        const data = (await fetchProductosCompartido()).filter(disponible);
         setProductos(data);
         const uniqueCategories = [
           ...new Set(data.map((p) => p.Categoria).filter(Boolean)),
